@@ -39,7 +39,6 @@
       url = "github:Gerg-L/spicetify-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    millennium.url = "github:SteamClientHomebrew/Millennium?dir=packages/nix";
     material-theme = {
       url = "github:kuska1/Material-Theme";
       flake = false;
@@ -48,9 +47,10 @@
       url = "github:knyrps/repo";
       flake = false;
     };
-    # local tiny-dfr fork with the animated touch bar seascape
+    # tiny-dfr fork with the animated touch bar seascape (developed on the mbp,
+    # pushed to github so the input resolves on every machine)
     tiny-dfr = {
-      url = "git+file:///home/knyrps/code/tiny-dfr?ref=oceanwaves";
+      url = "github:knyrps/tiny-dfr/oceanwaves";
       flake = false;
     };
     nixos-wsl = {

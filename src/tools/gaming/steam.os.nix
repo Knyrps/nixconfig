@@ -10,11 +10,25 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    nixpkgs.overlays = [ inputs.millennium.overlays.default ];
+    # Millennium's own flake was deleted upstream (Dec 2026): it's packaged in
+    # nixpkgs now, but only on unstable. Take the package from Noctalia's
+    # unstable nixpkgs (already an input) and wrap *stable* steam with it,
+    # using nixpkgs' own steamWithMillennium expression.
+    nixpkgs.overlays = [
+      (final: prev:
+        let
+          unstable = inputs.noctalia.inputs.nixpkgs;
+          unstablePkgs = import unstable { inherit (prev.stdenv.hostPlatform) system; };
+        in {
+          inherit (unstablePkgs) millennium;
+          steamWithMillennium = final.callPackage
+            "${unstable}/pkgs/by-name/st/steamWithMillennium/package.nix" { };
+        })
+    ];
 
     programs.steam = {
       enable = true;
-      package = pkgs.millennium-steam;
+      package = pkgs.steamWithMillennium;
       remotePlay.openFirewall = true;
       dedicatedServer.openFirewall = true;
       localNetworkGameTransfers.openFirewall = true;
