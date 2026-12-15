@@ -6,13 +6,7 @@ let
 
   offload = osConfig.hardware.nvidia.prime.offload.enable or false;
 
-  # stale upstream hash, drop on pin bump
-  resolve = pkgs.davinci-resolve.override {
-    runCommandLocal = name: env: cmd:
-      pkgs.runCommandLocal name
-        (env // { outputHash = "sha256-hU27MRgjuBv201uR4tdI1P4ay8dCKyhNBtxwZ9CajJM="; })
-        cmd;
-  };
+  resolve = pkgs.davinci-resolve;
 
   # needs the dGPU
   package =
