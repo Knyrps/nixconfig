@@ -50,10 +50,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.flush()
                 while True:
                     try:
-                        msg = q.get(timeout=20)
+                        msg = q.get(timeout=3)  # short keep-alive: a tab that left is noticed within seconds
                         self.wfile.write(f"data: {msg}\n\n".encode())
                     except queue.Empty:
-                        self.wfile.write(b": keep-alive\n\n")
+                        self.wfile.write(b"event: ping\ndata: 1\n\n")  # the page watches for it and reconnects if it stops
                     self.wfile.flush()
             except (BrokenPipeError, ConnectionResetError, OSError):
                 pass

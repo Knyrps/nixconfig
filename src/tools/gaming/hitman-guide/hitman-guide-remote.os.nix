@@ -3,9 +3,9 @@
 let
   cfg = config.features.hitman-guide-remote;
 
-  # Vendored from Knyrps/hitman-guide, extras/hotkeys/helper.py @ 05c3066d1
-  # (the commit that added /skip). Copied rather than taken as a flake input:
-  # that repo is 157M, 151M of it data/, for one 84-line stdlib script.
+  # Vendored from Knyrps/hitman-guide, extras/hotkeys/helper.py @ f42d6626f.
+  # Copied rather than taken as a flake input: that repo is 157M, 151M of it
+  # data/, for one 84-line stdlib script.
   # Refresh with: cp ~/code/hitman/hitman-guide/extras/hotkeys/helper.py .
   helperSrc = ./helper.py;
 
@@ -20,13 +20,32 @@ let
   # watches it, so writing/emptying it adds/removes exactly these four binds:
   # niri merges binds across files and only replaces on key conflict.
   bindsFile = "$HOME/.config/niri/hitman-binds.kdl";
+  ownerFile = "$HOME/.config/niri/.hitman-binds.owner";
 
   remote = pkgs.writeShellScriptBin "hitman-guide-remote" ''
     set -u
 
     binds="${bindsFile}"
+    owner="${ownerFile}"
     helper_pid=""
     released=0
+    owns=0
+    started_helper=0
+
+    # Who wrote the binds. A second wrapper (a hand-run one while the game runs,
+    # or two games at once) must not clear the first one's binds out from under
+    # it -- it leaves them alone and releases nothing on exit.
+    owned_by_other() {
+      [ -r "$owner" ] || return 1
+      op=$(${pkgs.coreutils}/bin/cat "$owner" 2>/dev/null) || return 1
+      case "$op" in ""|*[!0-9]*) return 1 ;; esac
+      [ "$op" = "$$" ] && return 1
+      kill -0 "$op" 2>/dev/null || return 1
+      # guard against PID reuse: that pid must really be one of us
+      ${pkgs.coreutils}/bin/tr '\0' ' ' < "/proc/$op/cmdline" 2>/dev/null \
+        | ${pkgs.gnugrep}/bin/grep -q 'hitman-guide-remote' || return 1
+      return 0
+    }
 
     reload() {
       # niri watches included files, so this is belt and braces -- but it makes
@@ -73,17 +92,27 @@ let
     release() {
       [ "$released" = 1 ] && return 0
       released=1
-      clear_binds
-      if [ -n "$helper_pid" ]; then
-        kill "$helper_pid" 2>/dev/null || true
+      if [ "$owns" = 1 ]; then
+        clear_binds
+        ${pkgs.coreutils}/bin/rm -f "$owner" 2>/dev/null || true
+        say "released: numpad back to normal"
+      else
+        say "left the numpad binds alone: another hitman-guide-remote owns them"
       fi
-      say "released: numpad back to normal, helper stopped"
+      if [ "$started_helper" = 1 ] && [ -n "$helper_pid" ]; then
+        kill "$helper_pid" 2>/dev/null || true
+        say "helper stopped"
+      else
+        say "helper left running (not ours to stop)"
+      fi
       return 0
     }
 
     # Release the numpad by hand, also used by the per-session reset unit.
+    # Unconditional on purpose: this is the "it stuck" escape hatch.
     if [ "''${1:-}" = "--release" ]; then
       clear_binds
+      ${pkgs.coreutils}/bin/rm -f "$owner" 2>/dev/null || true
       exit 0
     fi
 
@@ -101,8 +130,14 @@ let
     trap 'release; exit 143' TERM
     trap 'release' EXIT
 
-    # Requirement: start from a known-clean state, never inherit stale binds.
-    clear_binds
+    # Requirement: start from a known-clean state, never inherit stale binds --
+    # unless another live wrapper owns them, in which case they are not ours.
+    if owned_by_other; then
+      say "binds:   owned by hitman-guide-remote pid $(${pkgs.coreutils}/bin/cat "$owner") -- left untouched"
+    else
+      owns=1
+      clear_binds
+    fi
 
     # Steam runs %command% inside its FHS env with LD_PRELOAD / LD_LIBRARY_PATH
     # pointing at the Steam runtime; Python picks those up and dies on glibc or
@@ -112,6 +147,7 @@ let
       ${pkgs.coreutils}/bin/env -u LD_PRELOAD -u LD_LIBRARY_PATH -u LD_AUDIT \
         ${python} ${helperSrc} ${port} >/dev/null 2>&1 &
       helper_pid=$!
+      started_helper=1
       i=0
       while [ "$i" -lt 50 ]; do
         ping && break
@@ -127,13 +163,20 @@ let
       say "helper:  http://127.0.0.1:${port}  (was already running, left alone)"
     fi
 
-    write_binds
-    say "numpad:  -  back     +  next     1  tick     2  skip"
+    if [ "$owns" = 1 ]; then
+      printf '%s\n' "$$" > "$owner" 2>/dev/null || true
+      write_binds
+      say "numpad:  -  back     +  next     1  tick     2  skip"
+    fi
     say 'guide:   More -> Settings -> tick "Remote control", port ${port}'
 
     # No args: run until Ctrl+C, for testing the helper without the game.
     if [ "$#" -eq 0 ]; then
-      say "Ctrl+C releases the keys and stops the helper."
+      if [ "$owns" = 1 ]; then
+        say "Ctrl+C releases the keys and stops the helper."
+      else
+        say "Ctrl+C just exits -- keys and helper stay with the other instance."
+      fi
       ${pkgs.coreutils}/bin/sleep infinity &
       wait "$!"
       exit 0
