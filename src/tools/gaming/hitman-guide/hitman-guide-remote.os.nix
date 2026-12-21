@@ -66,6 +66,10 @@ let
       reload
     }
 
+    # Only the no-argument (hand-run) mode talks; under Steam the game owns stdout.
+    verbose=0
+    say() { [ "$verbose" = 1 ] && printf '%s\n' "$*" >&2; return 0; }
+
     release() {
       [ "$released" = 1 ] && return 0
       released=1
@@ -73,6 +77,7 @@ let
       if [ -n "$helper_pid" ]; then
         kill "$helper_pid" 2>/dev/null || true
       fi
+      say "released: numpad back to normal, helper stopped"
       return 0
     }
 
@@ -81,6 +86,8 @@ let
       clear_binds
       exit 0
     fi
+
+    [ "$#" -eq 0 ] && verbose=1
 
     ping() { ${curl} -sf -m 1 "http://127.0.0.1:${port}/ping" >/dev/null 2>&1; }
 
@@ -111,12 +118,22 @@ let
         ${pkgs.coreutils}/bin/sleep 0.1
         i=$((i + 1))
       done
+      if ping; then
+        say "helper:  http://127.0.0.1:${port}  (started)"
+      else
+        say "helper:  FAILED to come up on port ${port} -- is something else on it?"
+      fi
+    else
+      say "helper:  http://127.0.0.1:${port}  (was already running, left alone)"
     fi
 
     write_binds
+    say "numpad:  -  back     +  next     1  tick     2  skip"
+    say 'guide:   More -> Settings -> tick "Remote control", port ${port}'
 
     # No args: run until Ctrl+C, for testing the helper without the game.
     if [ "$#" -eq 0 ]; then
+      say "Ctrl+C releases the keys and stops the helper."
       ${pkgs.coreutils}/bin/sleep infinity &
       wait "$!"
       exit 0
