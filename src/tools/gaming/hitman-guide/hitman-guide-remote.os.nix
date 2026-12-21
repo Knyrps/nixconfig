@@ -72,14 +72,23 @@ let
       ${pkgs.coreutils}/bin/mkdir -p "$(${pkgs.coreutils}/bin/dirname "$binds")" 2>/dev/null || true
       ${pkgs.coreutils}/bin/cat > "$binds" <<'KDL'
     // Written by hitman-guide-remote while HITMAN runs. Emptied when it exits.
+    //
+    // The keys are numpad -, +, 1 and 2. The digits are named KP_End/KP_Down,
+    // not KP_1/KP_2: niri matches binds against the *unmodified* keysym
+    // (src/input/mod.rs, `Trigger::Keysym(raw?)` where raw is
+    // raw_latin_sym_or_raw_current_sym), which is keymap level 0, and level 0
+    // of the numpad digits is the navigation sym. KP_1/KP_2 simply never fire.
+    // This also makes the binds independent of NumLock. KP_Add/KP_Subtract
+    // have only one level, which is why those two worked from the start.
+    //
     // allow-inhibiting=false: fires even if the fullscreen game asks the
     // compositor to hold back shortcuts. repeat=false: holding a key must not
     // re-fire -- tick on an already-ticked row takes the tick back.
     binds {
         KP_Subtract allow-inhibiting=false repeat=false { spawn "${curl}" "-s" "http://127.0.0.1:${port}/back"; }
         KP_Add      allow-inhibiting=false repeat=false { spawn "${curl}" "-s" "http://127.0.0.1:${port}/next"; }
-        KP_1        allow-inhibiting=false repeat=false { spawn "${curl}" "-s" "http://127.0.0.1:${port}/tick"; }
-        KP_2        allow-inhibiting=false repeat=false { spawn "${curl}" "-s" "http://127.0.0.1:${port}/skip"; }
+        KP_End      allow-inhibiting=false repeat=false { spawn "${curl}" "-s" "http://127.0.0.1:${port}/tick"; }
+        KP_Down     allow-inhibiting=false repeat=false { spawn "${curl}" "-s" "http://127.0.0.1:${port}/skip"; }
     }
     KDL
       reload
