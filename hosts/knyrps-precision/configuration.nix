@@ -21,6 +21,7 @@
 
   features.ssh.unsafe = true;
   features.work-vpn.profile = true;
+  features.hitman-guide-remote.enable = true;
 
   system.stateVersion = "26.05";
 }
