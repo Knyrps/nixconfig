@@ -18,5 +18,12 @@ in
     boot.extraModprobeConfig = ''
       options cfg80211 ieee80211_regdom=DE
     '';
+
+    # with wifi and ethernet on one subnet, both answer ARP for each other's
+    # addresses, so the router can send replies down whichever link is idle
+    boot.kernel.sysctl = {
+      "net.ipv4.conf.all.arp_ignore" = 1;
+      "net.ipv4.conf.all.arp_announce" = 2;
+    };
   };
 }

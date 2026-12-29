@@ -1,4 +1,4 @@
-{ osConfig, config, lib, ... }:
+{ osConfig, config, lib, pkgs, ... }:
 
 let
   cfg = config.features.wezterm;
@@ -63,7 +63,25 @@ in
                 end
               end),
             },
-            { key = "v", mods = "CTRL", action = wezterm.action.PasteFrom "Clipboard" },
+            -- PasteFrom only ever delivers text, so an image on the clipboard
+            -- was swallowed here and never reached the program inside. claude
+            -- code reads the image itself (xclip || wl-paste), but only once
+            -- it sees the ^V, so forward the raw key when the offer is an
+            -- image and keep the normal paste for everything else.
+            {
+              key = "v",
+              mods = "CTRL",
+              action = wezterm.action_callback(function(window, pane)
+                local ok, types = wezterm.run_child_process {
+                  "${lib.getExe' pkgs.wl-clipboard "wl-paste"}", "--list-types",
+                }
+                if ok and types and types:find("image/", 1, true) then
+                  window:perform_action(wezterm.action.SendKey { key = "v", mods = "CTRL" }, pane)
+                else
+                  window:perform_action(wezterm.action.PasteFrom "Clipboard", pane)
+                end
+              end),
+            },
           },
         }
       '';

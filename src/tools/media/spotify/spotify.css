@@ -45,3 +45,12 @@
 :root .main-entityHeader-container .main-entityHeader-contentWrapper {
   justify-content: flex-start !important;
 }
+
+/* spotify 1.2.90 dropped .playback-progressbar-container for an obfuscated
+   class, so comfy's display:contents misses the progress bar wrapper. the bar
+   stops being a grid item, loses grid-area:bar, and the wrapper's own
+   grid-area:progress-bar names a cell comfy never defines - so it auto-places
+   into one narrow cell at the bottom left. match the wrapper by shape. */
+:root:root .main-nowPlayingBar-center .playback-bar > div:has(.playback-progressbar) {
+  display: contents;
+}
