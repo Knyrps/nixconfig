@@ -10,6 +10,8 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    home.packages = [ pkgs.claude-code ];
+    # stable pins claude-code at the 26.05 branch-off and never bumps it, which
+    # strands features gated on a minimum version (e.g. /remote-control)
+    home.packages = [ pkgs.unstable.claude-code ];
   };
 }

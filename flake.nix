@@ -10,6 +10,10 @@
 
   inputs = {
     nixpkgs.url = "https://channels.nixos.org/nixos-26.05/nixexprs.tar.zst";
+    # Unstable nixpkgs, for the few packages stable pins too far back (see the
+    # `unstable` overlay below). Shared with Noctalia so the config only ever
+    # carries one unstable nixpkgs.
+    nixpkgs-unstable.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst";
     home-manager = {
       url = "github:nix-community/home-manager/release-26.05";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -57,14 +61,17 @@
       url = "github:nix-community/NixOS-WSL";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # The one thing that isn't in stable nixpkgs. No nixpkgs.follows on purpose:
-    # that keeps Noctalia's own (unstable) nixpkgs so its cachix cache hits.
-    noctalia.url = "github:noctalia-dev/noctalia";
-    # Greeter is a separate flake (stable nixpkgs has no noctalia-greeter
-    # module). Share Noctalia's unstable nixpkgs rather than pull a third.
+    # Noctalia needs unstable nixpkgs. Pointing it at ours (rather than its own
+    # pin) costs its cachix cache whenever nixpkgs-unstable drifts from the rev
+    # Noctalia locks — noctalia then builds from source.
+    noctalia = {
+      url = "github:noctalia-dev/noctalia";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
+    };
+    # Greeter is a separate flake (stable nixpkgs has no noctalia-greeter module).
     noctalia-greeter = {
       url = "github:noctalia-dev/noctalia-greeter";
-      inputs.nixpkgs.follows = "noctalia/nixpkgs";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
   };
 
@@ -79,6 +86,18 @@
         # overlay (not the flake's prebuilt packages) so addons inherit the
         # system's nixpkgs.config — notably allowUnfree for e.g. tampermonkey.
         { nixpkgs.overlays = [ inputs.firefox-addons.overlays.default ]; }
+        # pkgs.unstable.<name> for packages stable pins too far back. Inherits
+        # the system nixpkgs.config so allowUnfree carries over.
+        ({ config, ... }: {
+          nixpkgs.overlays = [
+            (final: prev: {
+              unstable = import inputs.nixpkgs-unstable {
+                inherit (final.stdenv.hostPlatform) system;
+                inherit (config.nixpkgs) config;
+              };
+            })
+          ];
+        })
         inputs.niri.nixosModules.niri
         inputs.noctalia-greeter.nixosModules.default
         home-manager.nixosModules.default
