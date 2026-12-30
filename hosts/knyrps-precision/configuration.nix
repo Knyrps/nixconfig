@@ -4,6 +4,7 @@
   imports = [
     ./hardware-configuration.nix
     ./nvidia.nix
+    ./claude-sudo.nix
   ];
 
   boot.loader.systemd-boot.enable = true;
